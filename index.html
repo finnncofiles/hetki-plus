@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Hetki+ v30.1 model v2</title>
+  <title>Hetki+ v30.3 model v2</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
   <style>
     :root{
@@ -102,7 +102,7 @@
   <details class="infoBox">
     <summary id="infoSummary"></summary>
     <div class="infoContent">
-      <div class="mid">HETKI+ <span>v30.1 model v2</span></div>
+      <div class="mid">HETKI+ <span>v30.3 model v2</span></div>
       <div class="small" id="infoPurpose"></div>
       <div class="small" style="margin-top:10px" id="infoDisclaimer"></div>
       <div class="small" style="margin-top:10px" id="infoSources"></div>
@@ -650,7 +650,25 @@ function toggleMore(){
 
 function initMap(){
   map=L.map('map',{zoomControl:true}).setView([60.17,24.94],6);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'&copy; OpenStreetMap &copy; CARTO'}).addTo(map);
+  const osmCredit='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
+  const cartoLayer=L.tileLayer('https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_5l6q_1_8473a84380072d1dc43b03f6',{
+    maxZoom:19, referrerPolicy:'strict-origin-when-cross-origin',
+    attribution:osmCredit+', &copy; <a href="https://carto.com/attribution/">CARTO</a>'
+  });
+  const osmLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    maxZoom:19, referrerPolicy:'strict-origin-when-cross-origin', attribution:osmCredit
+  });
+  L.control.layers({'CARTO Dark Matter':cartoLayer,'OpenStreetMap':osmLayer},null,{position:'topright'}).addTo(map);
+  let consecutiveErrors=0;
+  cartoLayer.on('tileload',()=>{ consecutiveErrors=0; });
+  cartoLayer.on('add',()=>{ consecutiveErrors=0; });
+  cartoLayer.on('tileerror',()=>{
+    if(!map.hasLayer(cartoLayer) || ++consecutiveErrors<2) return;
+    map.removeLayer(cartoLayer);
+    if(!map.hasLayer(osmLayer)) osmLayer.addTo(map);
+    showToast({fi:'CARTO ei vastaa – varakartta käytössä',en:'CARTO unavailable – using backup map',ua:'CARTO недоступна – резервна карта'}[lang]);
+  });
+  cartoLayer.addTo(map);
   map.on('click', async (e)=>{
     const {lat,lng}=e.latlng;
     state.lastLatLng={lat,lng};
